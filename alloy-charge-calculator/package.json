@@ -1,0 +1,11 @@
+{
+  "name": "alloy-charge-calculator",
+  "version": "1.0.0",
+  "description": "Alloy Charge Calculator (HAAD): compositional control in melting & casting. Static page + Node.js serverless API for Vercel.",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "test": "node test.js"
+  }
+}

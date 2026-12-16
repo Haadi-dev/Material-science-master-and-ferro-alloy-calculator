@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alloy Charge Calculator</title>
+<meta name="description" content="Alloy charge calculator: grams of base metal and master alloys (e.g. Al-50Si, Al-25Mg, Al-10Sr) for a target alloy composition such as A356.">
+<!-- VERCEL VERSION. Frontend: this page. Backend: Node.js serverless functions in /api (port of app.py).
+     The same engine (engine.js) is also loaded here, so the page still works if /api cannot be reached
+     (for example when this file is opened directly from disk). -->
+<style>
+:root{--acc:#c2410c;--acc-d:#9a3412;--ink:#1f2937;--mut:#6b7280;--bg:#f4f5f7;--card:#fff;--line:#e5e7eb;--tint:#fff4ed;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{background:var(--acc);color:#fff;padding:16px max(4vw,16px);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}header p{margin:0;opacity:.9;flex:1 1 240px}
+header button{background:var(--acc-d);color:#fff;border:0}
+.wrap{max-width:1100px;margin:0 auto;padding:18px max(3vw,14px) 40px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;padding:0;list-style:none}
+.steps button{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:500}
+.steps button i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:12px;font-weight:700}
+.steps button.on{background:var(--ink);color:#fff;border-color:var(--ink)}.steps button.on i{background:var(--acc);color:#fff}
+.steps button.done i{background:var(--ok);color:#fff}
+h2{margin:0 0 4px;font-size:24px}.lead{color:var(--mut);margin:0 0 16px;max-width:80ch}
+.card{background:var(--card);border-radius:10px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h3{margin:0 0 10px;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;font-size:15px;color:inherit}
+input,select{border:1px solid #d1d5db;border-radius:6px;padding:8px 10px;min-height:40px;background:#fff}
+input[type=number]{width:110px;text-align:right}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #fdba74;outline-offset:1px}
+button{cursor:pointer;border-radius:6px;padding:8px 14px;min-height:40px;border:1px solid #d1d5db;background:#f3f4f6;font-weight:600}
+button:hover{filter:brightness(.96)}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.muted{color:var(--mut);font-size:13px}
+.bases{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.bases label{border:2px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;display:block}
+.bases input{position:absolute;opacity:0}
+.bases label.on{border-color:var(--acc);background:var(--tint)}
+.bases b{display:block;font-size:17px}.bases span{font-size:13px;color:var(--mut)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:500;min-height:30px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.info{background:var(--tint);border-radius:8px;padding:10px 14px;font-weight:600;margin-top:12px}
+.info.bad{background:#fef2f2;color:var(--bad)}
+.lines{display:grid;gap:6px}
+.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.line select{width:110px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600;background:#f9fafb}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+tr.rel td{background:#fffaf5}tr.rel td:nth-child(2){font-weight:700}
+.mt td input[type=number]{width:80px}
+.sug{background:var(--tint);border-left:0;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.sug p{margin:4px 0}.sug b{color:var(--acc-d)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tiles div{background:var(--card);border-radius:10px;padding:14px}
+.tiles b{display:block;font-size:26px;line-height:1.1;white-space:nowrap}.tiles .hi{background:var(--tint)}.tiles .hi b{color:var(--acc)}
+.tiles span{font-size:13px;color:var(--mut)}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.tot td{font-weight:700;background:var(--tint)}
+.ok{color:var(--ok);font-weight:600}.out{color:var(--bad);font-weight:600}.inf{color:var(--mut)}
+.err{background:#fef2f2;color:var(--bad);border-radius:10px;padding:14px 18px}.err p{margin:6px 0}
+.notes p{margin:4px 0;font-size:14px}.notes .w{color:var(--warn)}.notes .t{color:var(--mut)}
+nav.bot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+details summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+.theory li{margin:4px 0}
+dialog{border:0;border-radius:12px;max-width:720px;width:92vw;padding:22px}dialog::backdrop{background:rgba(0,0,0,.4)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media print{header,.steps,nav.bot,.noprint{display:none!important}body{background:#fff}.card{box-shadow:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚗ Alloy Charge Calculator</h1>
+  <p>Compositional control in melting &amp; casting</p>
+  <button onclick="document.getElementById('help').showModal()">? Help</button>
+</header>
+<div class="wrap">
+  <ol class="steps" id="steps"></ol>
+  <main id="page"><div class="card"><h2>Loading…</h2><p class="muted" id="loadmsg">Connecting to the calculation engine.</p></div></main>
+  <nav class="bot">
+    <button id="back">◀ Back</button>
+    <span class="muted" id="stepn"></span>
+    <button id="next" class="pri">Next ▶</button>
+  </nav>
+<p class="muted" style="text-align:center;margin-top:18px" id="engine"></p>
+</div>
+
+<dialog id="help">
+  <h2>How the calculator works</h2>
+  <p><b>Compositional control:</b> an alloy of exact composition is made by charging a calculated weight of base metal and of each alloying addition. Every material brings several elements, so the weights come from a mass balance.</p>
+  <p><b>Master alloys</b> (hardeners) are concentrated alloys of the base metal with one element, e.g. Al-50Si, Al-25Mg, Al-10Sr. They melt at lower temperatures, dissolve faster and evenly, and reduce oxidation losses.</p>
+  <p><b>The calculation</b> (done by the backend, <code>/api/calculate</code>): for each alloying element <i>e</i>, and for total mass:</p>
+  <pre style="background:var(--tint);padding:10px;border-radius:8px;overflow-x:auto">mB·b_e + Σ m_j·a_je·R_j = W·T_e
+mB + Σ m_j·y_j = W</pre>
+  <p class="muted">mB = base metal weight, m_j = master alloy weight, W = melt mass, T_e = target fraction, b_e = fraction of e in base metal, a_je = fraction of e in master j, R_j = recovery, y_j = fraction of master j that stays in the melt.</p>
+  <p><b>Hand check:</b> 2000 g A356 with 7 % Si from Al-50Si → 2000 × 0.07 / 0.50 = 280 g.</p>
+  <h3>Al-Si casting alloys (A356): why these additions?</h3>
+  <ul class="theory" id="theory"></ul>
+  <p style="text-align:right"><button class="pri" onclick="document.getElementById('help').close()">Close</button></p>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const STEPS=['Base metal','Target composition','Master alloys','Melt size','Results'];
+const KEY='alloyChargeHaad.v1';
+let D=null;
+let S={base:'Al',purity:'',imp:[],tgt:[],preset:'',sel:{},rec:{},custom:{},melt:'std',cw:'1000',allow:'0',sug:null,step:0};
+let R=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:null};
+const f=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1800)};
+let ENGINE='';
+const INFRAME=(()=>{try{return window.self!==window.top}catch(e){return true}})();   // opened inside a viewer (link) vs as a file
+const LOCAL=(n,body)=>{const E=window.AlloyEngine;return n==='data'?E.handleData():n==='suggest'?E.handleSuggest(body||{}):E.handleCalculate(body||{})};
+const api=async(url,body)=>{   // calls the Vercel serverless backend; falls back to the same engine in the page
+ const n=url.split('/').pop();
+ if(ENGINE!=='local'){
+  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000);
+   const r=await fetch(url.replace(/^\//,''),body===undefined?{signal:ctl.signal}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ctl.signal});
+   clearTimeout(to);const ct=r.headers.get('content-type')||'';
+   if(ct.includes('application/json'))return await r.json();
+   throw new Error('HTTP '+r.status)}
+  catch(e){console.warn('Backend not reachable, using the in-page engine:',e);ENGINE='local';const el=$('engine');if(el)el.innerHTML='Engine: <b>in-page mode</b>. The backend could not be reached, so the same engine is running in your browser.'}}
+ return LOCAL(n,body)};
+const nowText=()=>{const d=new Date(),M=['January','February','March','April','May','June','July','August','September','October','November','December'];return `${String(d.getDate()).padStart(2,'0')} ${M[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+
+const masters=()=>(D.masters[S.base]||[]).concat(S.custom[S.base]||[]);
+const fullComp=m=>{if(m.full)return m.full;const c={...m.c};const s=Object.values(m.c).reduce((a,b)=>a+b,0);c[m.bal]=(c[m.bal]||0)+Math.max(0,100-s);return c};
+const imps=()=>{const o={};S.imp.forEach(r=>{const v=num(r.v);if(r.e&&v)o[r.e]=(o[r.e]||0)+v});return o};
+const tgts=()=>{const o={};S.tgt.forEach(r=>{const v=num(r.v);if(r.e&&v!==null)o[r.e]=(o[r.e]||0)+v});return o};
+const spec=()=>D.spec[S.preset]||{};
+const meltMass=()=>S.melt==='std'?1000:(num(S.cw)||0)*(1+(num(S.allow)||0)/100);
+function elementChoices(){const els=new Set();masters().forEach(m=>Object.keys(fullComp(m)).forEach(e=>els.add(e)));Object.values(D.bases[S.base].typical_imp).forEach(o=>Object.keys(o).forEach(e=>els.add(e)));els.delete(S.base);const order=Object.keys(D.elements);return[...els].sort((a,b)=>order.indexOf(a)-order.indexOf(b))}
+const elSelect=(val,attr)=>`<select ${attr}><option value="">—</option>${elementChoices().map(e=>`<option value="${e}"${e===val?' selected':''}>${e} · ${esc(D.elements[e]||e)}</option>`).join('')}</select>`;
+
+function resetBase(){const b=D.bases[S.base];const g=b.grades.find(x=>/commercial/i.test(x[1]))||b.grades[0];
+  S.purity=g[0];S.imp=[];S.preset=Object.keys(D.standards[S.base])[0];
+  S.tgt=Object.entries(D.standards[S.base][S.preset]).map(([e,v])=>({e,v:String(v)}));
+  S.sel={};S.rec={};S.sug=null;R=null}
+
+/* ---------------- validation ---------------- */
+function check(k){
+  if(k===0){const p=num(S.purity);if(p===null||p<=0||p>100)return'Enter the base metal purity as a number between 0 and 100 (e.g. 99.7).';
+    if(Object.values(imps()).reduce((a,b)=>a+b,0)>100-p+1e-9)return'The listed impurities add up to more than 100 − purity.'}
+  if(k===1){for(const r of S.tgt)if(r.e&&num(r.v)===null)return`Enter a number for the target of ${r.e}.`;
+    const t=tgts(),s=Object.values(t).reduce((a,b)=>a+b,0);
+    if(!Object.values(t).some(v=>v>0))return'Add at least one alloying element with a target above 0 %.';
+    if(Object.values(t).some(v=>v<0))return'Targets cannot be negative.';
+    if(s>=100)return'The alloying elements add up to 100 % or more; the base metal must be the balance.';
+    if(S.base in t)return`${S.base} is the base metal (balance); remove it from the targets.`}
+  if(k===2&&!masters().some(m=>S.sel[m.name]))return"Select at least one master alloy, or click 'Suggest master alloys for me'.";
+  if(k===3&&S.melt==='custom'){if(!(num(S.cw)>0))return'Enter the casting weight in grams (above 0).';if(num(S.allow)===null||num(S.allow)<0)return'Allowance must be 0 % or more.'}
+  return null}
+function go(k){if(k<0||k>4)return;if(k>S.step){for(let s=S.step;s<k;s++){const m=check(s);if(m){S.step=s;render();toast('⚠ '+m);return}}}S.step=k;render();window.scrollTo({top:0,behavior:'smooth'})}
+
+/* ---------------- pages ---------------- */
+function pBase(){const b=D.bases[S.base],p=num(S.purity),s=Object.values(imps()).reduce((a,c)=>a+c,0),rest=p===null?0:100-p-s;
+ return `<h2>Step 1 · Base metal</h2><p class="lead">Choose the base (solvent) metal and its purity. The base metal is the balance of the final composition.</p>
+ <div class="card"><h3>Base metal</h3><div class="bases">${Object.entries(D.bases).map(([k,v])=>`<label class="${k===S.base?'on':''}"><input type="radio" name="base" value="${k}" ${k===S.base?'checked':''} data-a="base"><b>${k} · ${esc(v.name.split(' (')[0])}</b><span>m.p. ${esc(v.mp)}</span></label>`).join('')}</div>
+ <p class="muted" style="margin:10px 0 0">${esc(b.about)}</p></div>
+ <div class="card"><h3>Purity of base metal</h3><div class="row"><input type="number" step="any" min="0" max="100" value="${esc(S.purity)}" data-i="purity" aria-label="Purity %"> <b>%</b>
+ <span class="muted">${esc((b.grades.find(g=>g[0]===String(S.purity).trim())||[,'custom grade'])[1])}</span></div>
+ <div class="chips">${b.grades.map(g=>`<button class="chip ${g[0]===String(S.purity).trim()?'on':''}" data-a="grade" data-v="${g[0]}">${g[0]} % · ${esc(g[1])}</button>`).join('')}</div></div>
+ <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Known impurities in the base metal (optional)</h3>
+ <span class="row"><button class="sm" data-a="addimp">+ Add impurity</button><button class="sm" data-a="typimp">Fill typical for this grade</button><button class="sm" data-a="clrimp">Clear</button></span></div>
+ <p class="muted">From the supplier's certificate. Anything not listed is reported as "Other impurities".</p>
+ <div class="lines">${S.imp.length?S.imp.map((r,i)=>`<div class="line">${elSelect(r.e,`data-i="ie" data-k="${i}" aria-label="Impurity element"`)}<input type="number" step="any" min="0" value="${esc(r.v)}" data-i="iv" data-k="${i}" aria-label="Impurity %"> % <button class="sm" data-a="delimp" data-k="${i}" aria-label="Remove">✕</button></div>`).join(''):'<p class="muted">No impurities listed.</p>'}</div>
+ <div class="info ${rest<-1e-9?'bad':''}" id="impinfo">${p===null?'Enter a valid purity.':`Total impurities ${+(100-p).toFixed(4)} % = listed ${+s.toFixed(4)} % + other ${+Math.max(rest,0).toFixed(4)} %`}</div></div>`}
+
+function pTarget(){const t=tgts(),s=Object.values(t).reduce((a,b)=>a+b,0),sp=spec(),si=(t.Si||0)>=5&&S.base==='Al';
+ return `<h2>Step 2 · Final composition required</h2><p class="lead">Enter the alloy composition in weight %. ${esc(D.bases[S.base].name.split(' (')[0])} (${S.base}) is the balance.</p>
+ <div class="card"><div class="row"><b>Load a standard alloy:</b><select data-i="preset" style="max-width:100%"><option value="">— choose —</option>${Object.keys(D.standards[S.base]).map(n=>`<option value="${esc(n)}"${n===S.preset?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
+ ${S.preset?`<p class="muted" style="margin:8px 0 0">Loaded: ${esc(S.preset)}.${Object.keys(sp).length?' Specification range: '+Object.entries(sp).map(([e,r])=>`${e} ${r[0]}–${r[1]} %`).join(', ')+'. The aim values below are used for the calculation.':''}</p>`:''}</div>
+ <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Alloying elements</h3><button class="sm" data-a="addtgt">+ Add element</button></div>
+ <div class="lines" style="margin-top:10px">${S.tgt.map((r,i)=>`<div class="line">${elSelect(r.e,`data-i="te" data-k="${i}" aria-label="Element"`)}<input type="number" step="any" min="0" value="${esc(r.v)}" data-i="tv" data-k="${i}" aria-label="Target %"> % ${sp[r.e]?`<span class="muted">spec ${sp[r.e][0]}–${sp[r.e][1]} %</span>`:''}<button class="sm" data-a="deltgt" data-k="${i}" aria-label="Remove">✕</button></div>`).join('')||'<p class="muted">No elements yet.</p>'}</div>
+ <div class="info ${s>=100?'bad':''}" id="tgtinfo">${s>=100?`Alloying elements = ${+s.toFixed(4)} %: too much, the base metal must be the balance.`:`Alloying elements = ${+s.toFixed(4)} %  →  ${S.base} (balance, incl. impurities) = ${+(100-s).toFixed(4)} %`}</div></div>
+ ${si?`<details class="card" open><summary>Why are Sr and Ti added to Al-Si alloys?</summary><ul class="theory">${D.al_si_notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}`}
+
+function pMasters(){const t=tgts();
+ return `<h2>Step 3 · Master alloys to add during melting</h2><p class="lead">Tick the master alloys you will add, or let the program suggest them. Recovery % = share of the element that ends up in the casting (the rest is lost as dross or fume).</p>
+ <div class="row noprint" style="margin-bottom:12px"><button class="pri" data-a="suggest">★ Suggest master alloys for me</button><button data-a="clrsel">Clear selection</button><button data-a="custom">+ Add custom master alloy</button></div>
+ ${S.sug?`<div class="sug"><b>Suggestion</b>${S.sug.picks.map(p=>`<p>${p.name?`<b>${esc(p.element)} → ${esc(p.name)}</b>: `:`<b>${esc(p.element)}</b>: `}${esc(p.reason)}</p>`).join('')}${S.sug.tips.map(x=>`<p class="muted">Tip: ${esc(x)}</p>`).join('')}</div>`:''}
+ <div class="card scroll" style="padding:0"><table class="mt"><thead><tr><th>Use</th><th>Master alloy</th><th>Composition (wt %)</th><th class="num">Recovery %</th><th>Notes</th></tr></thead><tbody>
+ ${masters().map((m,i)=>{const c=fullComp(m),rel=Object.keys(c).filter(e=>e in t&&e!==S.base);
+  return `<tr class="${rel.length?'rel':''}"><td><input type="checkbox" data-i="sel" data-k="${i}" ${S.sel[m.name]?'checked':''} aria-label="Use ${esc(m.name)}" style="width:20px;height:20px"></td><td>${esc(m.name)}</td>
+  <td class="muted">${Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([e,v])=>`${e} ${+v.toFixed(3)}`).join(', ')}</td>
+  <td class="num"><input type="number" step="any" min="0" max="100" value="${esc(S.rec[m.name]??m.rec)}" data-i="rec" data-k="${i}" aria-label="Recovery %"></td>
+  <td class="muted">${rel.length?`<span class="ok">✓ supplies ${rel.join(', ')}.</span> `:''}${esc(m.note||'')}</td></tr>`}).join('')}</tbody></table></div>`}
+
+function pMelt(){const c=S.melt==='custom';
+ return `<h2>Step 4 · Melt size</h2><p class="lead">The charge is calculated for a 1 kg (1000 g) melt by default. If your casting has a different weight, enter it here.</p>
+ <div class="card"><label class="row" style="margin-bottom:8px"><input type="radio" name="melt" value="std" data-i="melt" ${!c?'checked':''}> <b>Standard melt: 1 kg (1000 g)</b></label>
+ <label class="row"><input type="radio" name="melt" value="custom" data-i="melt" ${c?'checked':''}> <b>My casting has a different weight</b></label>
+ <div style="padding:10px 0 0 28px;display:grid;gap:8px"><div class="row">Casting weight <input type="number" step="any" min="0" value="${esc(S.cw)}" data-i="cw" ${c?'':'disabled'}> g</div>
+ <div class="row">Extra allowance for gating, risers & melt loss <input type="number" step="any" min="0" value="${esc(S.allow)}" data-i="allow" ${c?'':'disabled'}> %</div></div></div>
+ <div class="info" id="meltinfo" style="font-size:18px">${meltInfo()}</div><p class="muted">Tip: sand castings often need 30–50 % extra metal for the sprue, runners and risers.</p>`}
+const meltInfo=()=>S.melt==='std'?'Melt to prepare: 1000 g (1 kg)':(num(S.cw)>0?`Melt to prepare: ${num(S.cw)} g × (1 + ${num(S.allow)||0} %) = ${f(meltMass(),1)} g`:'Enter a casting weight above 0 g.');
+
+function pResults(){
+ if(!R)return'<p class="muted">Calculating…</p>';
+ if(!R.ok)return `<h2>Results</h2><p class="lead">The charge could not be calculated. Please fix the following:</p><div class="err">${R.errors.map(e=>`<p>✕ ${esc(e)}</p>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><button data-a="goto" data-k="1">Go to Step 2 (composition)</button><button class="pri" data-a="goto" data-k="2">Go to Step 3 (master alloys)</button></div>`;
+ const b=S.base,sp=R.spec||{},mtot=R.total_charge-R.base_grams;
+ const comp=Object.entries(R.final).sort((x,y)=>((x[0]==='Others')-(y[0]==='Others'))||((x[0]!==b)-(y[0]!==b))||(!(x[0] in R.targets))-(!(y[0] in R.targets))||y[1]-x[1]);
+ const tips=(D.tips[b]||[]).slice();if(b==='Al'&&(R.targets.Si||0)>=5){if(R.targets.Sr)tips.push('Sr (Al-10Sr) modifies eutectic Si from blades to fibres. Add after degassing; it fades with long holding.');if(R.targets.Ti)tips.push('Ti (TiAl3) gives nucleation sites for fine equiaxed grains. Add the grain refiner 5–10 min before pouring.')}
+ return `<h2>Results · Charge to weigh out</h2><p class="lead">Weights to charge for ${f(R.melt_mass,1)} g of ${esc(b)}-${Object.entries(R.targets).map(([e,v])=>v+e).join('-')}${S.preset?` (${esc(S.preset)})`:''}.</p>
+ <div class="tiles"><div><b>${f(R.melt_mass,1)} g</b><span>Melt (final)</span></div><div class="hi"><b>${f(R.total_charge)} g</b><span>Total charge</span></div><div><b>${f(R.base_grams)} g</b><span>Base metal</span></div><div><b>${f(mtot)} g</b><span>Master alloys</span></div></div>
+ <div class="two"><div class="card scroll"><h3>Charge (weigh these out)</h3><table><thead><tr><th>Material</th><th class="num">Weight (g)</th><th class="num">% of charge</th><th>Adds</th></tr></thead><tbody>
+ ${R.charge.map(c=>`<tr><td>${esc(c.material)}</td><td class="num"><b>${f(c.grams)}</b></td><td class="num">${f(c.grams/R.total_charge*100)}</td><td>${esc(c.supplies)}</td></tr>`).join('')}
+ <tr class="tot"><td>TOTAL CHARGE</td><td class="num">${f(R.total_charge)}</td><td class="num">100.00</td><td></td></tr></tbody></table>
+ ${R.loss>0.005?`<p class="muted">The charge is ${f(R.loss)} g heavier than the melt to cover melting losses (recovery below 100 %).</p>`:''}</div>
+ <div class="card scroll"><h3>Composition check</h3><table><thead><tr><th>Element</th><th class="num">Target %</th><th class="num">Achieved %</th><th>Status</th></tr></thead><tbody>
+ ${comp.map(([e,v])=>{if(e===b)return`<tr><td><b>${e} (balance)</b></td><td class="num">bal.</td><td class="num"><b>${v.toFixed(3)}</b></td><td class="inf">base metal</td></tr>`;
+  if(e in R.targets){const ok=Math.abs(v-R.targets[e])<Math.max(1e-4,1e-4*R.targets[e]),r=sp[e],ins=r?(v>=r[0]-1e-9&&v<=r[1]+1e-9):null;
+   return`<tr><td><b>${e}</b></td><td class="num">${R.targets[e].toFixed(3)}</td><td class="num">${v.toFixed(3)}</td><td class="${ok?'ok':'out'}">${ok?'✓ on target':'check'}${r?` <span class="${ins?'ok':'out'}">· spec ${r[0]}–${r[1]} ${ins?'OK':'OUT'}</span>`:''}</td></tr>`}
+  return`<tr class="inf"><td>${e==='Others'?'Other impurities':e}</td><td class="num">—</td><td class="num">${v.toFixed(4)}</td><td>impurity / side element</td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="card notes">${R.warnings.map(w=>`<p class="w">⚠ ${esc(w)}</p>`).join('')}${tips.map(t=>`<p class="t">• ${esc(t)}</p>`).join('')}</div>
+ <div class="row noprint">${INFRAME?'<button class="pri" data-a="copy">Copy report</button><span class="muted">Paste the report into Word or Notepad to save or print it.</span>':'<button class="pri" data-a="dl">Download report (.txt)</button><button data-a="copy">Copy report</button><button data-a="print">Print</button>'}</div>`}
+
+/* ---------------- render ---------------- */
+function render(){
+ $('steps').innerHTML=STEPS.map((s,i)=>`<li><button class="${i===S.step?'on':i<S.step?'done':''}" data-a="goto" data-k="${i}"><i>${i<S.step?'✓':i+1}</i>${s}</button></li>`).join('');
+ $('page').innerHTML=[pBase,pTarget,pMasters,pMelt,pResults][S.step]();
+ $('back').disabled=S.step===0;$('stepn').textContent=`Step ${S.step+1} of 5`;
+ $('next').textContent=S.step===4?'New calculation ↺':S.step===3?'Calculate ▶':'Next ▶';
+ save();if(S.step===4&&!R)calculate()}
+async function calculate(){
+ const ms=masters().filter(m=>S.sel[m.name]).map(m=>({name:m.name,bal:m.bal,c:m.c,rec:num(S.rec[m.name]??m.rec)??m.rec,pref:m.pref||[],note:m.note||''}));
+ try{R=await api('/api/calculate',{base:S.base,purity:S.purity,impurities:imps(),targets:tgts(),masters:ms,melt_mode:S.melt,casting_weight:S.cw,allowance:S.allow,preset:S.preset,now:nowText()})}
+ catch(e){R={ok:false,errors:['The calculation engine reported an error: '+(e.message||e)]}}
+ if(S.step===4)$('page').innerHTML=pResults()}
+const live=()=>{R=null;save();
+ if(S.step===0){const p=num(S.purity),s=Object.values(imps()).reduce((a,b)=>a+b,0),el=$('impinfo');if(el){const rest=p===null?0:100-p-s;el.className='info'+(rest<-1e-9?' bad':'');el.textContent=p===null?'Enter a valid purity.':`Total impurities ${+(100-p).toFixed(4)} % = listed ${+s.toFixed(4)} % + other ${+Math.max(rest,0).toFixed(4)} %`}}
+ if(S.step===1){const s=Object.values(tgts()).reduce((a,b)=>a+b,0),el=$('tgtinfo');if(el){el.className='info'+(s>=100?' bad':'');el.textContent=s>=100?`Alloying elements = ${+s.toFixed(4)} %: too much.`:`Alloying elements = ${+s.toFixed(4)} %  →  ${S.base} (balance, incl. impurities) = ${+(100-s).toFixed(4)} %`}}
+ if(S.step===3){const el=$('meltinfo');if(el)el.textContent=meltInfo()}};
+
+document.addEventListener('input',e=>{const t=e.target,i=t.dataset.i,k=+t.dataset.k;if(!i)return;
+ if(i==='purity')S.purity=t.value;else if(i==='iv')S.imp[k].v=t.value;else if(i==='tv')S.tgt[k].v=t.value;
+ else if(i==='rec')S.rec[masters()[k].name]=t.value;else if(i==='cw')S.cw=t.value;else if(i==='allow')S.allow=t.value;else return;live()});
+document.addEventListener('change',e=>{const t=e.target,i=t.dataset.i,k=+t.dataset.k;
+ if(t.dataset.a==='base'){S.base=t.value;resetBase();render();return}
+ if(!i)return;R=null;
+ if(i==='ie'){S.imp[k].e=t.value;live()}else if(i==='te'){S.tgt[k].e=t.value;render()}
+ else if(i==='preset'){S.preset=t.value;if(t.value&&D.standards[S.base][t.value])S.tgt=Object.entries(D.standards[S.base][t.value]).map(([e,v])=>({e,v:String(v)}));render()}
+ else if(i==='sel'){S.sel[masters()[k].name]=t.checked;save()}
+ else if(i==='melt'){S.melt=t.value;render()}
+ else if(i==='purity'){render()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.a,k=+b.dataset.k;
+ if(a==='goto')return go(k);
+ if(a==='grade'){S.purity=b.dataset.v;R=null;return render()}
+ if(a==='addimp'){S.imp.push({e:'',v:''});return render()}
+ if(a==='delimp'){S.imp.splice(k,1);R=null;return render()}
+ if(a==='clrimp'){S.imp=[];R=null;return render()}
+ if(a==='typimp'){const t=D.bases[S.base].typical_imp[String(num(S.purity))]||D.bases[S.base].typical_imp[String(S.purity).trim()];if(!t)return toast('No typical breakdown stored for this purity. Add impurities manually.');S.imp=Object.entries(t).map(([e,v])=>({e,v:String(v)}));R=null;return render()}
+ if(a==='addtgt'){S.tgt.push({e:'',v:''});S.preset='';return render()}
+ if(a==='deltgt'){S.tgt.splice(k,1);S.preset='';R=null;return render()}
+ if(a==='clrsel'){S.sel={};S.sug=null;R=null;return render()}
+ if(a==='suggest'){const t=tgts();if(!Object.values(t).some(v=>v>0))return toast('Enter the target composition in Step 2 first.');
+  try{const r=await api('/api/suggest',{base:S.base,targets:t});S.sug=r;S.sel={};r.picks.forEach(p=>{if(p.name)S.sel[p.name]=true});R=null;render()}catch(err){toast('Engine error: '+(err.message||err))}return}
+ if(a==='custom'){$('cm').showModal();return}
+ if(a==='dl'){try{const blob=new Blob([R.report],{type:'text/plain'});const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download='alloy_charge_report.txt';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(err){toast('Download blocked here; use Copy report.')}return}
+ if(a==='copy'){try{await navigator.clipboard.writeText(R.report);toast('Report copied ✓')}catch(err){toast('Copy was blocked by the browser.')}return}
+ if(a==='print'){try{window.print()}catch(err){toast('Printing is not available here; use Copy report.')}return}});
+$('back').onclick=()=>go(S.step-1);
+let armed=false;
+$('next').onclick=()=>{if(S.step===4){if(!armed){armed=true;$('next').textContent='Click again to clear all inputs';setTimeout(()=>{armed=false;if(S.step===4)$('next').textContent='New calculation ↺'},3000);return}
+ armed=false;S={...S,base:'Al',melt:'std',cw:'1000',allow:'0',step:0};resetBase();render()}else go(S.step+1)};
+
+/* custom master alloy dialog */
+document.body.insertAdjacentHTML('beforeend',`<dialog id="cm"><form id="cmf" method="dialog"><h2>Add custom master alloy</h2>
+ <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:12px 0">
+ <label for="cmn">Name (e.g. Al-5Ti-1B)</label><input id="cmn" required>
+ <label for="cmb">Balance element</label><input id="cmb" required>
+ <label for="cme">Main element</label><input id="cme" required><label for="cmp">Its content (wt %)</label><input id="cmp" type="number" step="any" min="0" max="100" required>
+ <label for="cme2">Second element (optional)</label><input id="cme2"><label for="cmp2">Its content (wt %)</label><input id="cmp2" type="number" step="any" min="0" max="100">
+ <label for="cmr">Recovery %</label><input id="cmr" type="number" step="any" min="0" max="100" value="100"></div>
+ <p class="muted" id="cmerr"></p><div class="row" style="justify-content:flex-end"><button type="button" onclick="document.getElementById('cm').close()">Cancel</button><button class="pri" type="submit">Add</button></div></form></dialog>`);
+$('cmf').addEventListener('submit',e=>{e.preventDefault();
+ const cap=s=>s.trim()?s.trim()[0].toUpperCase()+s.trim().slice(1).toLowerCase():'';
+ const n=$('cmn').value.trim(),bal=cap($('cmb').value),e1=cap($('cme').value),p1=num($('cmp').value),e2=cap($('cme2').value),p2=num($('cmp2').value)||0,rec=num($('cmr').value)??100;
+ const c={};if(e1)c[e1]=p1;if(e2&&p2>0)c[e2]=p2;const sum=Object.values(c).reduce((a,b)=>a+b,0);
+ if(!n||!bal||!e1||!(p1>0)||sum>=100||bal in c)return $('cmerr').textContent='Check the name, balance element and composition (elements must add up to less than 100 % and differ from the balance).';
+ if(masters().some(m=>m.name===n))return $('cmerr').textContent='A master alloy with this name already exists.';
+ (S.custom[S.base]=S.custom[S.base]||[]).push({name:n,bal,c,rec,pref:[e1],note:'Custom master alloy.'});S.sel[n]=true;$('cmerr').textContent='';$('cm').close();e.target.reset();R=null;render()});
+
+/* start */
+(async()=>{
+ if(location.protocol==='file:')ENGINE='local';   // opened from disk: no server, use the in-page engine
+ try{D=await api('/api/data');if(ENGINE!=='local')ENGINE='server'}
+ catch(e){ENGINE='local';D=LOCAL('data')}
+ $('engine').innerHTML=ENGINE==='server'?'Engine: <b>Node.js backend</b> (Vercel serverless functions, port of app.py).':'Engine: <b>in-page mode</b>. The backend could not be reached, so the same engine is running in your browser.';
+ $('theory').innerHTML=D.al_si_notes.map(x=>`<li>${esc(x)}</li>`).join('');
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(saved&&D.bases[saved.base]){S={...S,...saved}}else resetBase();
+ if(!S.purity)resetBase();
+ render()})();
+}
+</script>
+</body>
+</html>
